@@ -25,7 +25,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (path === '/oauth-client-metadata.json' && response.ok) {
 		response = json({
 			...((await response.json()) as object),
-			client_name: 'Atmo OS',
+			client_name: 'atmo os',
 			client_uri: SITE_URL,
 			logo_uri: `${SITE_URL}/icon-512.png`,
 			policy_uri: `${SITE_URL}/privacy`,

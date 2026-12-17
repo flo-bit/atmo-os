@@ -1,4 +1,4 @@
-# Atmo OS
+# atmo os
 
 A standalone desktop for Atmosphere mini-apps at [os.atmo.tools](https://os.atmo.tools). SvelteKit 3, Svelte 5, Tailwind 4, Atmo Kit and server-side `@svelte-atproto/oauth`, on Cloudflare Workers.
 
@@ -20,7 +20,7 @@ Open `http://127.0.0.1:5740/`, not `localhost`. Leave `ORIGIN` blank locally. Lo
 - To test without an account, add `OS_FIXTURE=1` to the ignored `.env` before starting `pnpm dev` and run `pnpm smoke` in a second terminal. Remove the flag and restart after testing. The script uses a new browser, intercepts account login and catalog traffic, and explicitly sets a loopback-only test cookie. Only `vite dev` recognizes it. It checks both viewports, actual login scope and metadata, store, install/uninstall, publishing, native directory drop and logout. Screenshots go to the system temporary directory. Mock uploads never reach a PDS or become playable listings.
 - `pnpm test:catalog` runs `getApp` in local workerd with a stub catalog and verifies that a 307 is never followed. `pnpm test:catalog --live` additionally uses a read-only public catalog GET for the success case. Neither command makes account requests.
 - After building, `pnpm preview` runs the built Worker locally at `http://127.0.0.1:5741` with production client URLs for discovery checks. Do not use preview to log in. Use `pnpm dev` for loopback sign-in.
-- `pnpm og:generate` renders the Sketchyicons `MonitorCloud` mark, icons and 1200×630 preview locally. See `static/icon-notice.txt`.
+- `pnpm og:generate` renders the sunset icons and 1200×630 wordmark preview locally.
 
 ## Boundaries
 

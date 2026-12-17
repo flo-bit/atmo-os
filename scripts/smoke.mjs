@@ -27,16 +27,21 @@ try {
 		page.on('pageerror', (error) => errors.push(String(error)));
 		page.setDefaultTimeout(9000);
 		const button = (name) => page.getByRole('button', { name, exact: true });
-		let login;
+		const logins = [];
+		const releaseLogin = Promise.withResolvers();
 		let uploads = 0;
 		let actor;
-		await page.route('**/*', (route) => {
+		await page.route('**/*', async (route) => {
 			const req = route.request(),
 				url = new URL(req.url());
 			if (url.origin === origin) {
 				if (url.pathname === '/oauth/login') {
-					login = req.postDataJSON();
-					return route.fulfill({ status: 400, json: { error: 'Mock' } });
+					logins.push(req.postDataJSON());
+					if (logins.length === 1) {
+						await releaseLogin.promise;
+						return route.fulfill({ status: 400, json: { error: 'Mock' } });
+					}
+					return route.fulfill({ json: { url: '/?error=auth_denied' } });
 				}
 				if (url.pathname === '/api/upload') uploads++;
 				return route.continue();
@@ -57,6 +62,7 @@ try {
 				await page.request.get(origin + '/oauth-client-metadata.json')
 			).json();
 			assert.equal(metadata.scope, expected);
+			assert.equal(metadata.client_name, 'atmo os');
 			assert.equal((await page.request.get(origin + '/api/tile-blob')).status(), 401);
 			assert.equal(
 				(
@@ -78,15 +84,32 @@ try {
 			await page.locator('time').waitFor();
 			await page.screenshot({ path: join(tmpdir(), `os-lock-${width}.png`) });
 			assert.equal(await button('App Store').count(), 0);
-			await button('Sign in with Atmosphere').click();
-			const form = page.getByRole('dialog').locator('form');
-			await form.locator('input').first().fill('test.example');
-			await form.locator('[type=submit]').click();
+			assert.equal(await page.title(), 'atmo os');
+			assert.equal(
+				await page.locator('meta[property="og:title"]').getAttribute('content'),
+				'atmo os'
+			);
+			const field = page.getByRole('textbox', { name: 'Atmosphere handle' });
+			await field.fill('  @  ');
+			await field.press('Enter');
+			await page.getByText(/Enter a handle/).waitFor();
+			assert.equal(logins.length, 0);
+			await field.fill('  @test.example  ');
 			await Promise.all([
-				page.waitForResponse((r) => r.url().endsWith('/oauth/login')),
-				button('Continue to log in').click()
+				page.waitForRequest((r) => r.url().endsWith('/oauth/login')),
+				field.press('Enter')
 			]);
-			assert.equal(login?.scope, expected);
+			assert(await button('Signing in').isDisabled());
+			await page.locator('form').evaluate((form) => form.requestSubmit());
+			releaseLogin.resolve();
+			await page.getByText(/Couldn’t sign in/).waitFor();
+			assert.equal(await page.getByRole('dialog').count(), 0);
+			assert.deepEqual(logins, [{ handle: 'test.example', scope: expected, returnTo: '/' }]);
+			await field.fill(' retry.example ');
+			await button('Sign in').click();
+			await page.getByText(/Sign-in didn’t finish/).waitFor();
+			assert.equal(logins.length, 2);
+			assert.deepEqual(logins[1], { handle: 'retry.example', scope: expected, returnTo: '/' });
 			await page.context().addCookies([{ name: 'os_fixture', value: '1', url: origin }]);
 			await page.reload();
 			await button('App Store').click();
@@ -161,7 +184,9 @@ try {
 				}
 			}
 			await button('Sign out').click();
-			await button('Sign in with Atmosphere').waitFor();
+			await field.waitFor();
+			assert.equal(await field.inputValue(), '');
+			assert.equal(await page.getByRole('alert').count(), 0);
 			assert.deepEqual(errors, []);
 			console.log('Passed', width);
 		} catch (cause) {

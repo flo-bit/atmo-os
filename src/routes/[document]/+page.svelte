@@ -6,9 +6,9 @@
 	);
 </script>
 
-<svelte:head><title>{title} · Atmo OS</title></svelte:head>
+<svelte:head><title>{title} · atmo os</title></svelte:head>
 <main class="mx-auto max-w-2xl space-y-5 px-6 py-12 leading-relaxed">
-	<a href="/" class="underline">Atmo OS</a>
+	<a href="/" class="underline">atmo os</a>
 	<h1 class="text-3xl font-semibold">{title}</h1>
 	{#if data.doc === 'privacy'}
 		<p>
@@ -23,10 +23,9 @@
 			include private files.
 		</p>
 		<p>
-			Cloudflare hosts the site and processes request data such as IP addresses. Account suggestions
-			use Bluesky’s public directory. The store sends searches, app identifiers and author lookups
-			to apps.atmo.tools. Images load from cdn.bsky.app. Details may also load from
-			slingshot.microcosm.blue.
+			Cloudflare hosts the site and processes request data such as IP addresses. The store sends
+			searches, app identifiers and author lookups to apps.atmo.tools. Images load from
+			cdn.bsky.app. Details may also load from slingshot.microcosm.blue.
 		</p>
 		<p>
 			When you launch an app or run a preview, your browser connects to load.atmotiles.party and an
@@ -46,7 +45,7 @@
 			sensitive information in them. We may restrict access or remove listings to prevent abuse.
 			Removing a listing won’t delete public copies from other services.
 		</p>
-	{:else}<p>Atmo OS is operated by Florian Killius.</p>{/if}
+	{:else}<p>atmo os is operated by Florian Killius.</p>{/if}
 	<p>
 		For questions, privacy requests or reports, contact <a
 			class="underline"
