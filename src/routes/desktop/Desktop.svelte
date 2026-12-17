@@ -6,7 +6,7 @@
 	import MenuBar from './MenuBar.svelte';
 	import { createChime, animateInstall, unlockMarker } from './effects.js';
 	import { Button, Modal, Icon } from '@atmo-dev/kit';
-	import { type LibraryEntry, type Listed, type Sizing } from '#lib/tile.js';
+	import { isUnavailable, type LibraryEntry, type Listed, type Sizing } from '#lib/tile.js';
 	import { isInstalled, setInstall } from '#lib/installs.svelte.js';
 	import Upload from './Upload.svelte';
 	import { fromDrop, type Source } from '#lib/publish/folder.js';
@@ -295,6 +295,7 @@
 				<Account did={data.viewer.did} />
 			{:else}
 				<Store
+					storeEntry={(event, app) => launchers?.storeEntry(event, app)}
 					upload={() => {
 						dropped = undefined;
 						upload = true;
@@ -314,9 +315,13 @@
 	<Modal
 		bind:open={() => true, (value) => !value && !pending && (target = undefined)}
 		dismissible={!pending}
-		title={`Uninstall ${label(target)}?`}
+		title={isUnavailable(target) ? 'Uninstall unavailable app?' : `Uninstall ${label(target)}?`}
 		class="max-w-sm"
 	>
+		{#if isUnavailable(target)}
+			<p class="mb-3 text-sm">This app may be temporarily unavailable. You can try again later.</p>
+			<p class="mb-4 font-mono text-xs wrap-anywhere">{target.uri}</p>
+		{/if}
 		<p class="text-sm">
 			This removes the mini-app from your library. Your data and publications won’t be deleted.
 		</p>

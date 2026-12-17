@@ -220,7 +220,7 @@
 			const bin = trash.getBoundingClientRect();
 			if (x >= bin.left - 6 && x <= bin.right + 16 && y >= bin.top - 12) {
 				const inside = x >= bin.left && x < bin.right && y >= bin.top && y < bin.bottom;
-				return inside && (icon.folder || (account && installed.has(icon.id))) ? 'trash' : 'ignore';
+				return inside && (icon.folder || (account && icon.app)) ? 'trash' : 'ignore';
 			}
 		}
 		if (y >= box.top - 8 && y <= box.bottom + 8 && x >= box.left - 30 && x <= box.right + 30) {
@@ -254,7 +254,7 @@
 		startY: number;
 		panOrigin?: number;
 		icon?: Launcher;
-		dock: boolean;
+		source?: 'dock' | 'store';
 		from?: DesktopFolder;
 		bounds?: DOMRect;
 		moved: boolean;
@@ -273,7 +273,19 @@
 		drag = undefined;
 		target = undefined;
 	}
-	function start(event: PointerEvent, icon?: Launcher, dock = false, from?: DesktopFolder) {
+	export function storeEntry(event: MouseEvent, app: LibraryEntry) {
+		const icon = { id: app.uri, app };
+		if (event.type === 'pointerdown' && event instanceof PointerEvent) {
+			if (!mobile) start(event, icon, 'store');
+		} else if (mobile) uninstall(app);
+		else activate(event, icon);
+	}
+	function start(
+		event: PointerEvent,
+		icon?: Launcher,
+		source?: Drag['source'],
+		from?: DesktopFolder
+	) {
 		if (!event.isPrimary || event.button !== 0) return;
 		reset();
 		suppress = false;
@@ -285,13 +297,13 @@
 			startX: x,
 			startY: y,
 			panOrigin:
-				mobile && event.pointerType === 'mouse' && !dock && !from && (!editing || !icon)
+				mobile && event.pointerType === 'mouse' && !source && !from && (!editing || !icon)
 					? grid.scrollLeft
 					: undefined,
 			x,
 			y,
 			icon,
-			dock,
+			source,
 			from,
 			bounds: element.closest('[role=dialog]')?.getBoundingClientRect(),
 			moved: false,
@@ -341,11 +353,11 @@
 			}
 		} else {
 			const { other, group } = destination(x, y, id);
-			target = !drag.dock && group ? other?.id : undefined;
+			target = !drag.source && group ? other?.id : undefined;
 		}
 		const bounds = grid.getBoundingClientRect();
 		const direction = x < bounds.left + 10 ? -1 : x > bounds.right - 10 ? 1 : 0;
-		if (pages === 1 || !direction || drag.dock || zone) {
+		if (pages === 1 || !direction || drag.source || zone) {
 			clearTimeout(edge);
 			edge = undefined;
 		} else if (!edge)
@@ -358,7 +370,7 @@
 	}
 	function drop(event: PointerEvent) {
 		if (!drag || event.pointerId !== drag.pointer) return;
-		const { icon, from, dock, canDrag, moved, startX, startY, panOrigin } = drag;
+		const { icon, from, source, canDrag, moved, startX, startY, panOrigin } = drag;
 		const overTrash = target === 'trash';
 		reset();
 		if (!moved) return;
@@ -380,6 +392,8 @@
 			}
 			return;
 		}
+		// Dragging from Installed can only target Trash, never rearrange home icons or pins.
+		if (source === 'store') return;
 		if (shelf && zone === 'dock') {
 			const before = Array.from(shelf.querySelectorAll<HTMLElement>('[data-pin]')).find((el) => {
 				const box = el.getBoundingClientRect();
@@ -388,7 +402,7 @@
 			pin(id, before?.dataset.pin);
 			return;
 		}
-		if (dock) {
+		if (source === 'dock') {
 			unpin(id);
 			return;
 		}
@@ -424,9 +438,9 @@
 			return;
 		}
 		if (icon.folder) dialog = icon.id;
+		else if (icon.app && isUnavailable(icon.app)) uninstall(icon.app);
 		else if (editing && icon.app && installed.has(icon.id)) actions = icon;
-		else if (!editing && (!icon.app || !isUnavailable(icon.app)))
-			open(icon.app ?? (icon.id as Builtin));
+		else if (!editing) open(icon.app ?? (icon.id as Builtin));
 	}
 </script>
 
@@ -523,17 +537,19 @@
 							class="flex h-full w-full cursor-pointer flex-col items-center gap-2 rounded-2xl p-2 text-center text-xs leading-tight font-medium select-none text-shadow-md hover:bg-white/10 active:bg-white/20"
 							style:touch-action={!mobile || editing ? 'none' : undefined}
 							class:target={target === id}
-							class:opacity-40={drag?.moved && drag?.canDrag && !drag.dock && drag.icon?.id === id}
+							class:opacity-40={drag?.moved &&
+								drag?.canDrag &&
+								!drag.source &&
+								drag.icon?.id === id}
 							data-launcher={id}
-							title={name}
+							title={app && isUnavailable(app) ? `Uninstall ${app.uri}` : name}
 							aria-label={name}
-							aria-haspopup={folder ? 'dialog' : undefined}
+							aria-haspopup={folder || (app && isUnavailable(app)) ? 'dialog' : undefined}
 							aria-keyshortcuts={app || (folder && !mobile)
 								? 'F2 Delete'
 								: folder
 									? 'F2'
 									: undefined}
-							disabled={app && isUnavailable(app)}
 							ondragstart={(e) => e.preventDefault()}
 							onpointerdown={(e) => start(e, icon)}
 							oncontextmenu={(e) => context(e, icon)}
@@ -606,7 +622,7 @@
 							title={name}
 							aria-label="{panel ? (panel.minimized ? 'Restore' : 'Focus') : 'Launch'} {name}"
 							ondragstart={(e) => e.preventDefault()}
-							onpointerdown={(e) => start(e, { id, app }, true)}
+							onpointerdown={(e) => start(e, { id, app }, 'dock')}
 							aria-keyshortcuts={installed.has(id) ? 'F2' : undefined}
 							onkeydown={(e) => {
 								if (e.key === 'F2' && installed.has(id)) actions = { id, app };
@@ -668,10 +684,10 @@
 		close={() => (dialog = undefined)}
 		{editing}
 		{uninstall}
-		start={(e, app) => start(e, { id: app.uri, app }, false, current?.folder)}
+		start={(e, app) => start(e, { id: app.uri, app }, undefined, current?.folder)}
 		context={(e, app) => context(e, { id: app.uri, app })}
-		launch={(e, app) => {
-			if (!editing && (!suppress || !e.detail)) dialog = undefined;
+		activate={(e, app) => {
+			if (!editing && !isUnavailable(app) && (!suppress || !e.detail)) dialog = undefined;
 			activate(e, { id: app.uri, app });
 		}}
 	/>
@@ -707,16 +723,16 @@
 	>
 		<div class="flex flex-col gap-1">
 			{#if app}
-				<Button
-					variant="ghost"
-					onclick={() => {
-						if (pins.includes(id)) unpin(id);
-						else pin(id);
-						actions = undefined;
-					}}
-				>
-					{pins.includes(id) ? 'Unpin from dock' : 'Pin to dock'}
-				</Button>
+				{#if !isUnavailable(app)}<Button
+						variant="ghost"
+						onclick={() => {
+							if (pins.includes(id)) unpin(id);
+							else pin(id);
+							actions = undefined;
+						}}
+					>
+						{pins.includes(id) ? 'Unpin from dock' : 'Pin to dock'}
+					</Button>{/if}
 				{#if current?.folder}{@const owner = current.folder}<Button
 						variant="ghost"
 						onclick={() => {

@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { Icon, Modal } from '@atmo-dev/kit';
 	import { Minus } from '@sketchyicons/svelte';
-	import { isUnavailable, type LibraryEntry, type Listed } from '#lib/tile.js';
+	import { isUnavailable, type LibraryEntry } from '#lib/tile.js';
 	import DesktopIcon, { label } from './DesktopIcon.svelte';
 	import type { Folder } from './folders.js';
 
@@ -12,7 +12,7 @@
 		save,
 		close,
 		uninstall,
-		launch,
+		activate,
 		start,
 		context,
 		editing
@@ -22,7 +22,7 @@
 		save: (folder: Folder) => void;
 		close: () => void;
 		uninstall: (app: LibraryEntry) => void;
-		launch: (event: MouseEvent, app: Listed) => void;
+		activate: (event: MouseEvent, app: LibraryEntry) => void;
 		start: (event: PointerEvent, app: LibraryEntry) => void;
 		context: (event: MouseEvent | KeyboardEvent, app: LibraryEntry) => void;
 		editing: boolean;
@@ -61,9 +61,10 @@
 			{#each members as app, i (app.uri)}
 				<div class="relative min-w-0">
 					<button
-						class="flex h-full w-full cursor-pointer flex-col items-center gap-2 rounded-xl p-2 text-xs font-medium select-none hover:bg-base-100 disabled:cursor-default dark:hover:bg-base-800"
+						class="flex h-full w-full cursor-pointer flex-col items-center gap-2 rounded-xl p-2 text-xs font-medium select-none hover:bg-base-100 dark:hover:bg-base-800"
 						style:touch-action={editing ? 'none' : 'pan-y pinch-zoom'}
-						disabled={isUnavailable(app)}
+						aria-haspopup={isUnavailable(app) ? 'dialog' : undefined}
+						title={isUnavailable(app) ? `Uninstall ${app.uri}` : undefined}
 						ondragstart={(e) => e.preventDefault()}
 						onpointerdown={(e) => start(e, app)}
 						oncontextmenu={(e) => context(e, app)}
@@ -72,9 +73,7 @@
 							if (e.key === 'F2') context(e, app);
 							if (e.key === 'Delete') uninstall(app);
 						}}
-						onclick={(e) => {
-							if (!isUnavailable(app)) launch(e, app);
-						}}
+						onclick={(e) => activate(e, app)}
 					>
 						<span class:wiggle={editing} style:animation-delay="-{i * 47}ms">
 							<DesktopIcon {app} small />

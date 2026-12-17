@@ -14,6 +14,7 @@
 		open,
 		upload,
 		installed,
+		storeEntry,
 		uninstall,
 		apps,
 		mobile
@@ -23,6 +24,7 @@
 		apps: LibraryEntry[];
 		open: (app: Listed) => void;
 		installed: (app: Listed, source: HTMLElement) => void;
+		storeEntry: (event: MouseEvent, app: LibraryEntry) => void;
 		uninstall: (app: LibraryEntry) => void;
 	} = $props();
 	const tabs = ['Discover', 'Categories', 'Installed', 'My Apps'];
@@ -251,12 +253,36 @@
 					<div class="grid gap-x-6 gap-y-4 @min-[590px]:grid-cols-2 @min-[930px]:grid-cols-3">
 						{#each apps as app (app.uri)}
 							<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
-								{#if isUnavailable(app)}<span class="flex items-center gap-2.5">
-										<DesktopIcon {app} small />{label(app)}
-									</span>{:else}{@render listing(app)}{/if}
+								{#if isUnavailable(app)}
+									<button
+										class="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl text-left hover:opacity-75"
+										aria-haspopup="dialog"
+										aria-label={label(app)}
+										title={`Uninstall ${app.uri}`}
+										aria-keyshortcuts="Delete"
+										onpointerdown={(event) => storeEntry(event, app)}
+										onclick={(event) => storeEntry(event, app)}
+										onkeydown={(event) => {
+											if (event.key === 'Delete') uninstall(app);
+										}}
+										oncontextmenu={(event) => {
+											event.preventDefault();
+											uninstall(app);
+										}}
+									>
+										<DesktopIcon {app} small />
+										<span class="min-w-0">
+											<span class="block font-medium">{label(app)}</span><span
+												class="block truncate text-xs text-base-600 dark:text-base-400"
+											>
+												{app.uri}
+											</span>
+										</span>
+									</button>
+								{:else}{@render listing(app)}{/if}
 								<button
 									class="grid size-10 cursor-pointer place-items-center rounded-full text-base-500 hover:bg-base-100 dark:hover:bg-base-800"
-									title="Uninstall"
+									title={isUnavailable(app) ? `Uninstall ${app.uri}` : 'Uninstall'}
 									aria-label="Uninstall {label(app)}"
 									onclick={() => uninstall(app)}
 								>

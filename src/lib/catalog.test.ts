@@ -51,6 +51,23 @@ it('reads only the selected author anonymously and encodes search parameters', a
 		expect.anything()
 	);
 });
+it('retains only the install URI for missing or blocked catalog results', async () => {
+	const blocked = { ...app, uri: app.uri + 'blocked', labels: ['security'] };
+	vi.stubGlobal(
+		'fetch',
+		vi
+			.fn()
+			.mockResolvedValueOnce(new Response(null, { status: 404 }))
+			.mockResolvedValueOnce(Response.json({ app: blocked }))
+	);
+	expect(await library([app.uri, blocked.uri])).toEqual({
+		partial: false,
+		apps: [
+			{ uri: app.uri, unavailable: true },
+			{ uri: blocked.uri, unavailable: true }
+		]
+	});
+});
 it('keeps unavailable installs removable and signals partial results on service failure', async () => {
 	vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 429 })));
 	expect(await library([app.uri])).toEqual({

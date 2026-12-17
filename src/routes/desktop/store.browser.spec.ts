@@ -155,6 +155,92 @@ it('keeps Trash separate from pinning and only ungroups a folder after confirmat
 	await expect.element(button('Launch App Store')).toBeVisible();
 });
 
+it('offers only confirmed removal for unavailable launchers, including keyboard and Trash', async () => {
+	await page.viewport(1100, 750);
+	state.data = { viewer: { did } };
+	const missing = { uri: app.uri + 'missing', unavailable: true };
+	const saved = JSON.stringify({
+		positions: { [missing.uri]: 2 },
+		folders: [],
+		pins: [missing.uri]
+	});
+	localStorage.setItem(layout, saved);
+	nav.preloadData = vi.fn();
+	render(Desktop, { data: { apps: [missing], viewer: { did } }, params: {} } as never);
+	const icon = button('Not available');
+	await expect.element(button('Launch Not available')).not.toBeInTheDocument();
+	await icon.click();
+	await expect.element(page.getByText(missing.uri)).toBeVisible();
+	await button('Cancel').click();
+	await icon.click({ button: 'right' });
+	await expect.element(button('Pin to dock')).not.toBeInTheDocument();
+	await expect.element(button('Unpin from dock')).not.toBeInTheDocument();
+	await button('Uninstall…').click();
+	await button('Cancel').click();
+	(icon.element() as HTMLButtonElement).focus();
+	await userEvent.keyboard('{Delete}');
+	await button('Cancel').click();
+	expect(remote.setInstalled).not.toHaveBeenCalled();
+	expect(nav.preloadData).not.toHaveBeenCalled();
+	const trash = page.getByRole('img', { name: 'Trash' });
+	remote.moreTiles.mockResolvedValue({ tiles: [] });
+	await button('App Store').click();
+	await button('Installed').click();
+	const row = page
+		.getByRole('region', { name: 'App Store' })
+		.getByRole('button', { name: 'Not available', exact: true });
+	await userEvent.dragAndDrop(row, trash);
+	await button('Cancel').click();
+	await button('Close App Store').click();
+	await userEvent.dragAndDrop(icon, trash);
+	remote.setInstalled.mockRejectedValueOnce(new Error('offline'));
+	await button('Uninstall').click();
+	await expect.element(page.getByText('Could not uninstall.')).toBeVisible();
+	expect(localStorage.getItem(layout)).toBe(saved);
+	await button('Uninstall').click();
+	await expect.element(icon).not.toBeInTheDocument();
+	expect(remote.setInstalled).toHaveBeenLastCalledWith({ uri: missing.uri, on: false, did });
+	expect(JSON.parse(localStorage.getItem(layout)!).pins).toEqual([]);
+});
+
+it('removes unavailable apps by tapping a folder member or the Installed list on mobile', async () => {
+	await page.viewport(390, 844);
+	state.data = { viewer: { did } };
+	const missing = { uri: app.uri + 'folder', unavailable: true };
+	const other = { uri: app.uri + 'store', unavailable: true };
+	localStorage.setItem(
+		layout,
+		JSON.stringify({ folders: [{ id: 'folder:1', name: 'Tools', items: [missing.uri] }] })
+	);
+	remote.moreTiles.mockResolvedValue({ tiles: [] });
+	nav.preloadData = vi.fn();
+	render(Desktop, { data: { apps: [missing, other], viewer: { did } }, params: {} } as never);
+	await button('Tools').click();
+	const member = page.getByRole('dialog').getByRole('button', { name: 'Not available' });
+	const box = member.element().getBoundingClientRect();
+	await touch('touchStart', box.x + box.width / 2, box.y + 30);
+	await touch('touchEnd');
+	await expect.element(page.getByText(missing.uri)).toBeVisible();
+	await button('Uninstall').click();
+	await expect.element(button('Tools')).not.toBeInTheDocument();
+	await button('Not available').click();
+	await button('Cancel').click();
+	await button('App Store').click();
+	await button('Installed').click();
+	const store = page.getByRole('region', { name: 'App Store' });
+	await store.getByRole('button', { name: 'Not available', exact: true }).click();
+	await expect.element(page.getByRole('dialog').getByText(other.uri)).toBeVisible();
+	await button('Cancel').click();
+	await button('Uninstall Not available').click();
+	await button('Uninstall').click();
+	await expect.element(page.getByText('Nothing installed yet.')).toBeVisible();
+	expect(remote.setInstalled.mock.calls).toEqual([
+		[{ uri: missing.uri, on: false, did }],
+		[{ uri: other.uri, on: false, did }]
+	]);
+	expect(nav.preloadData).not.toHaveBeenCalled();
+});
+
 it('uninstalls from a folder and reinstalls from details on mobile', async () => {
 	await page.viewport(390, 844);
 	state.data = { viewer: { did } };

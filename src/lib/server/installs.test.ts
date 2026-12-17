@@ -95,6 +95,16 @@ describe('installing', () => {
 });
 
 describe('uninstalling', () => {
+	it('removes an unavailable install without consulting the catalog', async () => {
+		const { repo, records } = account([record('3missing')]);
+		const lookup = vi.fn(async () => {
+			throw new Error('Catalog offline');
+		});
+		expect(await setInstall(repo, uri, false, lookup)).toEqual({ installed: false });
+		expect(lookup).not.toHaveBeenCalled();
+		expect(repo.remove).toHaveBeenCalledWith('ing.dasl.install', '3missing');
+		expect(records).toHaveLength(0);
+	});
 	it('deletes every record for the mini-app, and only those', async () => {
 		const other = record('3other', tileAt('alice', '3bbb'));
 		const { repo, records } = account([record('3one'), other, record('3two')]);
