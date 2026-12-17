@@ -43,7 +43,7 @@ it('reads only the selected author anonymously and encodes search parameters', a
 	await moreTiles({ actor: did, sort: 'popular' });
 	expect(fetch).toHaveBeenCalledWith(
 		expect.stringContaining(`listByAuthor?limit=50&actor=${encodeURIComponent(did)}`),
-		expect.objectContaining({ credentials: 'omit', redirect: 'error' })
+		expect.objectContaining({ credentials: 'omit', redirect: 'manual' })
 	);
 	await moreTiles({ search: 'x&category=games', sort: 'new' });
 	expect(fetch).toHaveBeenLastCalledWith(

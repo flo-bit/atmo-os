@@ -26,6 +26,14 @@ export const MANIFEST_NAMES = ['manifest.json', 'manifest.webmanifest', 'site.we
 const text = (value: unknown, max: number) =>
 	typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
 
+function boundedText(value: unknown, limit: number, field: string) {
+	if (typeof value !== 'string') return;
+	const trimmed = value.trim();
+	if (Array.from(trimmed).length > limit)
+		throw new PublishError(`${field} must be ${limit} characters or fewer.`);
+	return trimmed || undefined;
+}
+
 const area = (sizes?: string) => {
 	const match = /^(\d+)x(\d+)/.exec(sizes ?? '');
 	return match ? Number(match[1]) * Number(match[2]) : 0;
@@ -58,7 +66,7 @@ export function parseManifest(json: string | undefined, resources: ReadonlySet<s
 					src,
 					...(sizes && /^\d{1,5}x\d{1,5}$/.test(sizes) ? { sizes } : {}),
 					...(text(item.purpose, 40) ? { purpose: text(item.purpose, 40) } : {}),
-					...(text(item.label, 200) ? { label: text(item.label, 200) } : {})
+					label: boundedText(item.label, 200, 'Picture label')
 				}
 			];
 		});
@@ -92,9 +100,9 @@ export function parseManifest(json: string | undefined, resources: ReadonlySet<s
 	const protocols = checkedProtocols(manifest.protocols);
 	return {
 		...(protocols && { protocols }),
-		name: text(manifest.name, 100),
-		short_name: text(manifest.short_name, 40),
-		description: text(manifest.description, 300),
+		name: boundedText(manifest.name, 100, 'Name'),
+		short_name: boundedText(manifest.short_name, 40, 'Short name'),
+		description: boundedText(manifest.description, 300, 'Description'),
 		...(categories.length ? { categories } : {}),
 		...(icons.length ? { icons } : {}),
 		...(screenshots.length ? { screenshots } : {}),

@@ -30,8 +30,8 @@ export async function publisher(expectedDid: string | null) {
 	if (!client) error(401, 'Sign in to continue.');
 	const api = getAuth().api;
 	if (
-		!(await api.can({ type: 'repo', collection: TILE, action: 'create' })) ||
-		!(await api.can({ type: 'blob', mimeType: 'application/octet-stream' }))
+		!(await api.can({ type: 'repo', collection: TILE, action: 'create' }).catch(() => false)) ||
+		!(await api.can({ type: 'blob', mimeType: 'application/octet-stream' }).catch(() => false))
 	)
 		error(403, 'Sign out and sign in again to publish.');
 	return {

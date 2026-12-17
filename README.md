@@ -18,6 +18,7 @@ Open `http://127.0.0.1:5740/`, not `localhost`. Leave `ORIGIN` blank locally. Lo
 
 - `pnpm check` regenerates ignored Wrangler types and checks TypeScript and Svelte. `pnpm lint`, `pnpm test`, `pnpm build` run formatting/lint, unit and Chromium component specs, and the production build. Install Chromium with `pnpm exec playwright install chromium` if needed.
 - To test without an account, add `OS_FIXTURE=1` to the ignored `.env` before starting `pnpm dev` and run `pnpm smoke` in a second terminal. Remove the flag and restart after testing. The script uses a new browser, intercepts account login and catalog traffic, and explicitly sets a loopback-only test cookie. Only `vite dev` recognizes it. It checks both viewports, actual login scope and metadata, store, install/uninstall, publishing, native directory drop and logout. Screenshots go to the system temporary directory. Mock uploads never reach a PDS or become playable listings.
+- `pnpm test:catalog` runs `getApp` in local workerd with a stub catalog and verifies that a 307 is never followed. `pnpm test:catalog --live` additionally uses a read-only public catalog GET for the success case. Neither command makes account requests.
 - After building, `pnpm preview` runs the built Worker locally at `http://127.0.0.1:5741` with production client URLs for discovery checks. Do not use preview to log in. Use `pnpm dev` for loopback sign-in.
 - `pnpm og:generate` renders the Sketchyicons `MonitorCloud` mark, icons and 1200×630 preview locally. See `static/icon-notice.txt`.
 
@@ -31,12 +32,9 @@ Open `http://127.0.0.1:5740/`, not `localhost`. Leave `ORIGIN` blank locally. Lo
 
 ## First deployment (requires explicit approval)
 
-Use a new Worker `atmo-os` and its own resources. Verify the Cloudflare account, domain, and unused rate-limit namespace `7401` first. Do not reuse another app's secrets, database or KV. Replace both placeholder IDs in `wrangler.jsonc` with the results below. Keep `ORIGIN=https://os.atmo.tools` in Worker vars, not a local override.
+The `flo-bit` Cloudflare account has a dedicated `atmo-os-oauth` D1 database (initial migration applied) and `atmo-os-oauth-states` KV namespace. Both are bound in `wrangler.jsonc`. Upload rate-limit namespace `7401` was unused across the account's 32 Workers at provisioning. Keep `ORIGIN=https://os.atmo.tools` in Worker vars. Generate fresh secrets for `atmo-os` only once, not on subsequent deploys.
 
 ```sh
-pnpm exec wrangler d1 create atmo-os-oauth
-pnpm exec wrangler kv namespace create atmo-os-oauth-states
-# Set OAUTH_DB.database_id and OAUTH_STATES.id before continuing.
 pnpm exec wrangler d1 migrations apply atmo-os-oauth --remote
 pnpm exec atproto-oauth secret | pnpm exec wrangler secret put COOKIE_SECRET
 pnpm exec atproto-oauth keygen | pnpm exec wrangler secret put CLIENT_ASSERTION_KEY

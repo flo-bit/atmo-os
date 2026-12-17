@@ -65,7 +65,9 @@ export function card(app: Card): Listed | null {
 async function request(method: string, params: Record<string, string>) {
 	const response = await fetch(
 		`${CATALOG}/xrpc/tools.atmo.apps.${method}?${new URLSearchParams(params)}`,
-		{ ...anonymous, signal: AbortSignal.timeout(10000) }
+		// workerd supports only manual or follow. Never follow: 3xx (or a browser's
+		// opaque redirect) fails the response.ok check below.
+		{ ...anonymous, redirect: 'manual', signal: AbortSignal.timeout(10000) }
 	);
 	if (!response.ok && response.status !== 404) throw new Error('Catalog unavailable');
 	return response;

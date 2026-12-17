@@ -104,14 +104,32 @@ try {
 			await button('View Sundial').waitFor();
 			await page.screenshot({ path: join(tmpdir(), `os-store-${width}.png`) });
 			await button('Upload app').click();
-			await page.locator('input[type=file]:not([webkitdirectory])').setInputFiles([
-				{ name: 'index.html', mimeType: 'text/html', buffer: Buffer.from('<p>test</p>') },
-				{
-					name: 'manifest.json',
-					mimeType: 'application/json',
-					buffer: Buffer.from('{"name":"Clock"}')
-				}
-			]);
+			const picker = page.locator('input[type=file]:not([webkitdirectory])');
+			const choose = async (metadata) =>
+				picker.setInputFiles([
+					{ name: 'index.html', mimeType: 'text/html', buffer: Buffer.from('<p>test</p>') },
+					{
+						name: 'manifest.json',
+						mimeType: 'application/json',
+						buffer: Buffer.from(JSON.stringify({ name: 'Clock', ...metadata }))
+					}
+				]);
+			for (const [field, limit] of [
+				['name', 100],
+				['short_name', 40],
+				['description', 300]
+			]) {
+				await choose({ [field]: 'x'.repeat(limit + 1) });
+				await page.getByText(new RegExp(`${limit} characters or fewer`)).waitFor();
+			}
+			await choose({ screenshots: [{ src: 'index.html', label: 'x'.repeat(201) }] });
+			await page.getByText(/200 characters or fewer/).waitFor();
+			await choose({ sizing: { minWidth: 900, maxWidth: 400 } });
+			await page.getByRole('checkbox').check();
+			await button('Publish app').click();
+			await page.getByText('A minimum size is larger than its maximum.').waitFor();
+			assert.equal(uploads, 0);
+			await choose({});
 			await button('Run').waitFor();
 			assert.equal(uploads, 0);
 			assert(await button('Publish app').isDisabled());

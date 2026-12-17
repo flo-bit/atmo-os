@@ -6,7 +6,7 @@
 	import { selectFiles } from '#lib/publish/files.js';
 	import { parseManifest, MANIFEST_NAMES, type Prefill } from '#lib/publish/manifest.js';
 	import { uploadAll, sendToAccount } from '#lib/publish/upload.js';
-	import type { BlobRef, Resource } from '#lib/publish/record.js';
+	import { buildManifest, PublishError, type BlobRef, type Resource } from '#lib/publish/record.js';
 	import { publishTile } from '#lib/apps.remote.js';
 	import { bytesLabel } from '#lib/tile.js';
 	let {
@@ -84,14 +84,17 @@
 		busy = true;
 		problem = '';
 		try {
-			await uploadAll(entries, done, {
-				send: (bytes) => sendToAccount(bytes, did),
-				onprogress: (p) => (progress = p.files)
-			});
+			// Run the same validation as the server before sending any bytes. Only
+			// verified PDS blob references replace these size-only stand-ins below.
 			const resources: Record<string, Resource> = {};
 			for (const entry of entries)
 				resources[entry.resource] = {
-					src: done.get(entry.resource)!,
+					src: {
+						$type: 'blob',
+						mimeType: 'application/octet-stream',
+						size: entry.size,
+						ref: { $link: `bafkrei${'a'.repeat(52)}` }
+					},
 					'content-type': entry.contentType
 				};
 			const icons = icon === meta.icons?.[0]?.src ? meta.icons : icon ? [{ src: icon }] : undefined;
@@ -101,14 +104,23 @@
 					: cover
 						? [{ src: cover }]
 						: undefined;
-			published = await publishTile({
-				did,
-				manifest: { ...meta, name, description, icons, screenshots, resources }
+			const manifest = buildManifest({ ...meta, name, description, icons, screenshots, resources });
+			await uploadAll(entries, done, {
+				send: (bytes) => sendToAccount(bytes, did),
+				onprogress: (p) => (progress = p.files)
 			});
+			for (const [path, file] of Object.entries(manifest.resources)) {
+				const blob = done.get(path);
+				if (!blob) throw new PublishError(`Missing upload: ${path}`);
+				file.src = blob;
+			}
+			published = await publishTile({ did, manifest });
 		} catch (cause) {
 			problem =
-				(cause as { body?: { message?: string } })?.body?.message ??
-				'Could not confirm publication. Check My Apps before retrying.';
+				cause instanceof PublishError
+					? cause.message
+					: ((cause as { body?: { message?: string } })?.body?.message ??
+						'Could not confirm publication. Check My Apps before retrying.');
 			confirmed = false;
 		} finally {
 			busy = false;
@@ -150,7 +162,7 @@
 				</ul>
 			</details>
 			<Preview files={entries} name={name || 'Preview'} sizing={meta.sizing} />
-			<label class="block">Name<Input maxlength={120} bind:value={name} disabled={busy} /></label>
+			<label class="block">Name<Input maxlength={100} bind:value={name} disabled={busy} /></label>
 			<label class="block">
 				Description<Input maxlength={300} bind:value={description} disabled={busy} />
 			</label>

@@ -12,11 +12,11 @@
 		{
 			"binding": "OAUTH_DB",
 			"database_name": "atmo-os-oauth",
-			"database_id": "REPLACE_WITH_OS_D1_ID",
+			"database_id": "79d97cfc-35b0-41da-8688-e44beb0473fe",
 			"migrations_dir": "migrations/oauth"
 		}
 	],
-	"kv_namespaces": [{ "binding": "OAUTH_STATES", "id": "REPLACE_WITH_OS_KV_ID" }],
+	"kv_namespaces": [{ "binding": "OAUTH_STATES", "id": "f4e8bb852c33447a92528b38f20b5ec1" }],
 	"ratelimits": [
 		{ "name": "UPLOAD_LIMIT", "namespace_id": "7401", "simple": { "limit": 300, "period": 60 } }
 	],
