@@ -1,0 +1,7 @@
+.sunset {
+	background:
+		radial-gradient(ellipse 110% 88% at 90% 145%, #18181b 69%, transparent 69.3%),
+		radial-gradient(ellipse 100% 80% at 0% 130%, #27272a 70%, transparent 70.3%),
+		radial-gradient(ellipse 75% 65% at 74% 101%, #ffad69 2%, #ea6a29 34%, transparent 75%),
+		linear-gradient(150deg, #18181b, #3f3f46 55%, #a34a24);
+}

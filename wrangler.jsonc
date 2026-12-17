@@ -1,0 +1,24 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "atmo-os",
+	"compatibility_date": "2026-11-14",
+	"compatibility_flags": ["nodejs_compat"],
+	"main": ".svelte-kit/cloudflare/_worker.js",
+	"assets": { "binding": "ASSETS", "directory": ".svelte-kit/cloudflare" },
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [{ "pattern": "os.atmo.tools", "custom_domain": true }],
+	"d1_databases": [
+		{
+			"binding": "OAUTH_DB",
+			"database_name": "atmo-os-oauth",
+			"database_id": "REPLACE_WITH_OS_D1_ID",
+			"migrations_dir": "migrations/oauth"
+		}
+	],
+	"kv_namespaces": [{ "binding": "OAUTH_STATES", "id": "REPLACE_WITH_OS_KV_ID" }],
+	"ratelimits": [
+		{ "name": "UPLOAD_LIMIT", "namespace_id": "7401", "simple": { "limit": 300, "period": 60 } }
+	],
+	"vars": { "ORIGIN": "https://os.atmo.tools" }
+}

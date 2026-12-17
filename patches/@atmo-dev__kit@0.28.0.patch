@@ -1,0 +1,148 @@
+diff --git a/dist/tiles/TilePlayer.svelte b/dist/tiles/TilePlayer.svelte
+index d4a9388386f38610d0c75e61d37ba1dd8b622a31..454e177b6a80dc112718453f2237d6d30be95bf2 100644
+--- a/dist/tiles/TilePlayer.svelte
++++ b/dist/tiles/TilePlayer.svelte
+@@ -15,6 +15,8 @@
+ 	export type TilePlayerProps = {
+ 		/** Which tile: `parseTilePointer()` of what the app found. Its DID is the one loaded and named. */
+ 		pointer: TilePointer;
++		/** Host-owned window: launch on open, false while minimized. The host supplies Close. */
++		surface?: boolean;
+ 		title?: string;
+ 		description?: string;
+ 		image?: string;
+@@ -85,6 +87,7 @@
+ 
+ 	let {
+ 		pointer,
++		surface,
+ 		title,
+ 		description,
+ 		image,
+@@ -179,7 +182,7 @@
+ 			chrome: chrome + (bar?.offsetHeight ?? 0)
+ 		});
+ 	const limitsNow = () =>
+-		modal
++		modal || surface !== undefined
+ 			? tileLimits({
+ 					width: box?.clientWidth ?? 0,
+ 					viewportHeight: box?.clientHeight ?? 0,
+@@ -209,7 +212,7 @@
+ 		if (mine !== attempt) return void past.end();
+ 		tracked = true;
+ 		if (opens === 'fullscreen') enter();
+-		else stopButton?.focus({ preventScroll: true });
++		else if (surface === undefined) stopButton?.focus({ preventScroll: true });
+ 		try {
+ 			const { tile, kit } = await host.load(pointer, { pinned: pin });
+ 			if (mine !== attempt || !shell || !box) return;
+@@ -243,7 +246,9 @@
+ 		place.append(frame);
+ 
+ 		let asked: number | undefined;
++		if (surface !== undefined) frame.style.height = '100%';
+ 		const sizer = kit.tileSize(tile, frame, {
++			apply: surface === undefined,
+ 			limits: limitsNow(),
+ 			column: shell,
+ 			onRequest: (want) => {
+@@ -451,6 +456,11 @@
+ 		if (modal && entry && past.current() !== entry) void stop();
+ 	}
+ 
++	// A host surface only exists after an explicit launch. Don't restart on errors or eviction.
++	$effect(() => {
++		if (surface && !covered) untrack(play);
++	});
++
+ 	// The app's verdict can change under a running tile (its author was just blocked).
+ 	$effect(() => {
+ 		if (!playable) untrack(() => phase !== 'idle' && void stop(reason));
+@@ -500,11 +510,13 @@
+ 		class={cn(
+ 			'm-0 max-h-none max-w-none p-0 text-base-950 dark:text-base-50',
+ 			compact && 'not-open:hidden',
++			surface !== undefined ? 'static block size-full overflow-hidden border-0 bg-transparent' :
+ 			mode === 'fullscreen'
+ 				? 'fixed inset-0 flex h-dvh w-dvw flex-col overflow-hidden border-0 bg-base-50 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] dark:bg-base-950'
+ 				: cn('static block w-full overflow-visible rounded-ui border-2 bg-transparent', line)
+ 		)}
+ 	>
++		{#if surface === undefined}
+ 		<header
+ 			bind:this={bar}
+ 			class={cn(
+@@ -539,11 +551,12 @@
+ 				><Icon img={X} size={16} /></IconButton
+ 			>
+ 		</header>
++		{/if}
+ 		<div
+ 			bind:this={box}
+ 			class={cn(
+ 				'relative min-h-0 overflow-hidden bg-base-50 dark:bg-base-950',
+-				mode === 'fullscreen' ? 'flex-1' : 'rounded-b-[inherit]'
++				surface !== undefined ? 'size-full' : mode === 'fullscreen' ? 'flex-1' : 'rounded-b-[inherit]'
+ 			)}
+ 			style:min-height={loading && mode === 'inline' ? `${reserved}px` : undefined}
+ 		>
+@@ -576,9 +589,16 @@
+ <div
+ 	bind:this={root}
+ 	data-tile={pointer.uri}
+-	class={cn('min-w-0 font-sans', compact && 'max-w-md', className)}
++	class={cn('min-w-0 font-sans', surface !== undefined && 'h-full', compact && 'max-w-md', className)}
+ >
+-	{#if compact}
++	{#if surface !== undefined && !covered && phase === 'idle'}
++		<div class="grid h-full place-content-center gap-3 p-4 text-center text-sm">
++			{#if problem}<p role="alert">{problem}</p>{/if}
++			<button class={cn('cursor-pointer font-medium', action, focus)} disabled={!playable} onclick={play}>
++				{problem ? 'Try again' : 'Resume'}
++			</button>
++		</div>
++	{:else if compact}
+ 		<!-- One row that stays where it is: the tile opens over the page, so nothing around the
+ 		     card moves, in a chat or anywhere else. -->
+ 		<div
+diff --git a/dist/tiles/TilePlayer.svelte.d.ts b/dist/tiles/TilePlayer.svelte.d.ts
+index 114932de07b62d1b62b6f25551adf89621937da5..92124ca1922a9f5364ada4d67d117d5ac496c188 100644
+--- a/dist/tiles/TilePlayer.svelte.d.ts
++++ b/dist/tiles/TilePlayer.svelte.d.ts
+@@ -12,6 +12,8 @@ export type TileAuthor = {
+ export type TilePlayerProps = {
+     /** Which tile: `parseTilePointer()` of what the app found. Its DID is the one loaded and named. */
+     pointer: TilePointer;
++    /** Host-owned window: launch on open, false while minimized. The host supplies Close. */
++    surface?: boolean;
+     title?: string;
+     description?: string;
+     image?: string;
+diff --git a/dist/tiles/host.d.ts b/dist/tiles/host.d.ts
+index 96fad95823940c5be89938903675c721380ce6d0..f4068ad8553247320af730b2dd38048d1acd3739 100644
+--- a/dist/tiles/host.d.ts
++++ b/dist/tiles/host.d.ts
+@@ -3,6 +3,8 @@ import type { TilePointer } from './pointer.js';
+ /** DASL's public loading server, the loader's own default. */
+ export declare const DEFAULT_TILE_LOAD_DOMAIN = "load.webtil.es";
+ export type TileHostOptions = {
++    /** Anonymous, redirect-safe transport for the AT loader. */
++    tileFetch?: typeof globalThis.fetch;
+     /**
+      * The loading server tiles run on: a host name, or a full origin when it is not https on
+      * 443. It serves the sandbox every tile runs in, so it is trusted with that.
+diff --git a/dist/tiles/host.js b/dist/tiles/host.js
+index ff192ed77b3a0fe4c27541898ad856eaf1839e57..0eac88460692a76da4e42e1d3e6a0f2735def84b 100644
+--- a/dist/tiles/host.js
++++ b/dist/tiles/host.js
+@@ -30,8 +30,7 @@ export function createTileHost(options = {}) {
+             startDeadline: options.startDeadline ?? 20_000
+         });
+         mothership.init();
+-        // The library's loader as it is: CID checks, size limits, timeouts, no redirects.
+-        mothership.addLoader(new at.ATTileLoader());
++        mothership.addLoader(new at.ATTileLoader({ fetch: options.tileFetch }));
+         return {
+             mothership,
+             kit: {

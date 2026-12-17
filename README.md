@@ -1,0 +1,47 @@
+# Atmo OS
+
+A standalone desktop for Atmosphere mini-apps at [os.atmo.tools](https://os.atmo.tools). SvelteKit 3, Svelte 5, Tailwind 4, Atmo Kit and server-side `@svelte-atproto/oauth`, on Cloudflare Workers.
+
+## Local setup
+
+Use Node 24 and pnpm 12.18.0. In this directory:
+
+```sh
+pnpm install --frozen-lockfile
+cp .env.example .env
+pnpm atproto:setup
+pnpm exec wrangler d1 migrations apply atmo-os-oauth --local
+pnpm dev
+```
+
+Open `http://127.0.0.1:5740/`, not `localhost`. Leave `ORIGIN` blank locally. Local D1 and KV live under `.wrangler/`. **Normal sign-in uses real accounts and changes real public records.** No indexing, cron, backfill, or catalog write credentials are needed.
+
+- `pnpm check` regenerates ignored Wrangler types and checks TypeScript and Svelte. `pnpm lint`, `pnpm test`, `pnpm build` run formatting/lint, unit and Chromium component specs, and the production build. Install Chromium with `pnpm exec playwright install chromium` if needed.
+- To test without an account, add `OS_FIXTURE=1` to the ignored `.env` before starting `pnpm dev` and run `pnpm smoke` in a second terminal. Remove the flag and restart after testing. The script uses a new browser, intercepts account login and catalog traffic, and explicitly sets a loopback-only test cookie. Only `vite dev` recognizes it. It checks both viewports, actual login scope and metadata, store, install/uninstall, publishing, native directory drop and logout. Screenshots go to the system temporary directory. Mock uploads never reach a PDS or become playable listings.
+- After building, `pnpm preview` runs the built Worker locally at `http://127.0.0.1:5741` with production client URLs for discovery checks. Do not use preview to log in. Use `pnpm dev` for loopback sign-in.
+- `pnpm og:generate` renders the Sketchyicons `MonitorCloud` mark, icons and 1200×630 preview locally. See `static/icon-notice.txt`.
+
+## Boundaries
+
+- `/` loads installed URIs from the session's account server, or serves only the lock screen. OAuth, legal pages and static files remain public. Authenticated requests and session responses are private and uncached. Window layout, dock, folders and wallpapers stay in browser storage by DID, separate from other origins.
+- The first login asks for `atproto`, `repo:ing.dasl.install?action=create&action=delete`, `repo:ing.dasl.masl?action=create` and `blob:application/octet-stream`. No post, edit or delete-published-app grant. Writes check the current session, expected account and capabilities on the server. No account tokens go to the browser or mini-apps.
+- `src/lib/catalog.ts` reads the public `apps.atmo.tools` XRPC API. My Apps lists public catalog entries by the signed-in DID, separate from Installed. Catalog omissions apply, including authors who disallow unauthenticated reads. New records appear after normal ingestion. Categories come from popular and recent pages. Public API limits (60 requests/minute per address) can affect very large libraries. Missing entries remain removable. Installation independently rechecks the catalog on the server.
+- Lists cover warnings and omit blocked content. Opening a mini rechecks the moderated detail and pins playback to its record CID. Optional extra screenshots and sizing come from a public Slingshot record only after verifying its CID. No connected public-read bridge is exposed. Keep the Kit `surface` and loader-fetch patch in `patches/` until upstream supports them. `/api/tile-blob` authenticates the reader but only repeats a narrow anonymous public blob lookup; both sides validate the redirect destination and the browser loader checks the bytes. Do not log signed addresses.
+- Drop a folder or open **Upload app** in Discover or My Apps. A root `index.html` is required. File selection, manifest parsing and preview use local bytes; Run uses an isolated Web Tiles frame. Review included files, check the public sharing box and choose **Publish app** to upload files and create a new record. Limits: 256 files, 10 MiB each, 25 MiB total. Connected manifests are rejected. There is no update or deletion UI. If publication status is uncertain, check the account before retrying.
+
+## First deployment (requires explicit approval)
+
+Use a new Worker `atmo-os` and its own resources. Verify the Cloudflare account, domain, and unused rate-limit namespace `7401` first. Do not reuse another app's secrets, database or KV. Replace both placeholder IDs in `wrangler.jsonc` with the results below. Keep `ORIGIN=https://os.atmo.tools` in Worker vars, not a local override.
+
+```sh
+pnpm exec wrangler d1 create atmo-os-oauth
+pnpm exec wrangler kv namespace create atmo-os-oauth-states
+# Set OAUTH_DB.database_id and OAUTH_STATES.id before continuing.
+pnpm exec wrangler d1 migrations apply atmo-os-oauth --remote
+pnpm exec atproto-oauth secret | pnpm exec wrangler secret put COOKIE_SECRET
+pnpm exec atproto-oauth keygen | pnpm exec wrangler secret put CLIENT_ASSERTION_KEY
+pnpm check && pnpm lint && pnpm test && pnpm build
+pnpm exec wrangler deploy
+```
+
+D1 holds OAuth sessions and shared refresh leases. KV holds callback state for ten minutes. No automatic purge of abandoned sessions is configured. Review retention and the draft legal copy, including operator details, before launch. Verify `/oauth-client-metadata.json`, `/oauth/jwks.json`, `/oauth/callback`, `/og.png`, public legal pages and signed-out `/`. Real consent and record/blob compatibility, especially MIME detection by different account servers, require a separately authorized test account. Avoid enabling request tracing that captures sensitive callback data.
