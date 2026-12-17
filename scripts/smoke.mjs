@@ -133,10 +133,17 @@ try {
 			const manifest = await (await page.request.get(origin + '/manifest.webmanifest')).json();
 			assert.deepEqual(manifest.display_override, ['fullscreen', 'standalone']);
 			assert.equal(manifest.display, 'standalone');
+			assert.equal(manifest.theme_color, '#2563eb');
+			assert.equal(manifest.background_color, '#040b22');
 			const maskable = manifest.icons.find((icon) => icon.purpose === 'maskable');
 			assert.equal(maskable.sizes, '512x512');
 			assert((await page.request.get(origin + maskable.src)).ok());
 			const response = await page.goto(origin);
+			assert.equal(
+				await page.locator('meta[name="theme-color"]').getAttribute('content'),
+				manifest.theme_color
+			);
+			await page.locator('main.blue-hour').waitFor();
 			assert.match(response.headers()['cache-control'], /no-store/);
 			assert.equal(
 				await page.locator('meta[property="og:image"]').getAttribute('content'),
@@ -253,10 +260,11 @@ try {
 			await preference.click();
 			if (width === 1280) assert.equal(await speaker.getAttribute('aria-pressed'), 'false');
 			await settings.getByRole('button', { name: 'Wallpaper' }).click();
-			await button('Twilight').click();
+			assert.equal(await button('Blue Hour').getAttribute('aria-pressed'), 'true');
+			await button('Sunset').click();
 			await page.keyboard.press('Escape');
 			await page.reload();
-			await page.locator('[aria-hidden=true][data-wallpaper=Twilight]').waitFor();
+			await page.locator('[aria-hidden=true][data-wallpaper=Sunset]').waitFor();
 			await button('Settings').click();
 			assert.deepEqual(await effects(), []);
 			assert.equal(await preference.getAttribute('aria-checked'), 'false');

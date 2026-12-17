@@ -16,7 +16,7 @@
 		mobile: boolean;
 		editing: boolean;
 	} = $props();
-	const names = ['Sunset', 'Twilight', 'Petal', 'Orbit', 'Dunes', 'Graphite'];
+	const names = ['Blue Hour', 'Sunset', 'Twilight', 'Petal', 'Orbit', 'Dunes', 'Graphite'];
 	let current = $derived(wallpaper && names.includes(wallpaper) ? wallpaper : names[0]);
 	let menu: HTMLDivElement;
 	let first: HTMLButtonElement;
@@ -143,7 +143,7 @@
 		<div class="grid grid-cols-2 gap-3">
 			{#each names as option (option)}
 				<button
-					class="relative aspect-video cursor-pointer rounded-xl ring-accent-500 ring-offset-2 ring-offset-base-50 aria-pressed:ring-2 dark:ring-offset-base-925"
+					class="relative aspect-video cursor-pointer rounded-xl ring-accent-500 ring-offset-2 ring-offset-base-50 first:col-span-2 first:aspect-[4/1] aria-pressed:ring-2 dark:ring-offset-base-925"
 					data-wallpaper={option}
 					aria-label={option}
 					aria-pressed={option === current}

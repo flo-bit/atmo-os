@@ -348,8 +348,8 @@ it('creates an empty folder on the clicked page and restores wallpaper in mobile
 	expect(saved.positions[saved.folders[0].id]).toBe(41);
 	(button('Desktop menu').element() as HTMLElement).focus();
 	await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
-	await expect.element(button('Sunset')).toHaveAttribute('aria-pressed', 'true');
-	await button('Twilight').click();
+	await expect.element(button('Blue Hour')).toHaveAttribute('aria-pressed', 'true');
+	await button('Sunset').click();
 	await button('Close dialog').click();
 	await desktop.unmount();
 	await page.viewport(390, 844);
@@ -359,7 +359,7 @@ it('creates an empty folder on the clicked page and restores wallpaper in mobile
 	await expect.element(button('Wallpaper')).toBeVisible();
 	await touch('touchEnd');
 	await button('Wallpaper').click();
-	await expect.element(button('Twilight')).toHaveAttribute('aria-pressed', 'true');
+	await expect.element(button('Sunset')).toHaveAttribute('aria-pressed', 'true');
 	await button('Orbit').click();
 	await button('Close dialog').click();
 	await button('Done').click();

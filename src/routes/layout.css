@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import '@atmo-dev/kit/theme.css';
-@import './sunset.css';
+@import './blue-hour.css';
 
 @layer base {
 	:root {
@@ -18,12 +18,12 @@
 	}
 	/* Suppress double-tap zoom, not native scrolling or pinch zoom. Embedded apps
 	   own their documents. Keep text selection and link menus outside OS chrome. */
-	:where(.desktop, .sunset, [role='dialog'], button, [role='option'], input, a) {
+	:where(.desktop, .blue-hour, [role='dialog'], button, [role='option'], input, a) {
 		touch-action: manipulation;
 	}
 	:where(
-		.sunset > div:first-child,
-		.sunset h1,
+		.blue-hour > div:first-child,
+		.blue-hour h1,
 		.desktop > header,
 		.desktop [role='group'],
 		.desktop nav,

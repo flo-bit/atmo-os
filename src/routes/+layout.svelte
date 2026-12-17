@@ -17,7 +17,7 @@
 	<meta name="apple-mobile-web-app-title" content="atmo os" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 	<link rel="manifest" href="/manifest.webmanifest" />
-	<meta name="theme-color" content="#18181b" />
+	<meta name="theme-color" content="#2563eb" />
 	<meta property="og:type" content="website" /><meta property="og:site_name" content="atmo os" />
 	<meta property="og:title" content="atmo os" /><meta
 		property="og:description"
@@ -28,7 +28,7 @@
 		content="{SITE_URL}/og.png"
 	/>
 	<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
-	<meta property="og:image:alt" content="atmo os on the Sunset wallpaper" />
+	<meta property="og:image:alt" content="atmo os on the Blue Hour wallpaper" />
 	<meta name="twitter:card" content="summary_large_image" /><meta
 		name="twitter:image"
 		content="{SITE_URL}/og.png"

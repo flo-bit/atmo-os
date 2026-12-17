@@ -23,7 +23,7 @@
 
 {#if !data.viewer}<Lock />
 {:else if !data.uris}
-	<main class="sunset safe-content grid min-h-dvh place-content-center gap-4 text-white">
+	<main class="blue-hour safe-content grid min-h-dvh place-content-center gap-4 text-white">
 		<p role="alert">Could not load your installed apps.</p>
 		<Button onclick={() => location.reload()}>Retry</Button><Button
 			variant="ghost"
@@ -42,7 +42,7 @@
 		</button>{/if}
 {:else}
 	<main
-		class="sunset safe-content grid min-h-dvh place-content-center justify-items-center gap-6 text-white"
+		class="blue-hour safe-content grid min-h-dvh place-content-center justify-items-center gap-6 text-white"
 	>
 		<div class="text-4xl font-bold tracking-tight">atmo os</div>
 		<div role="status" class="h-1 w-40 overflow-hidden rounded-full bg-white/25">

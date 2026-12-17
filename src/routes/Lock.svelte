@@ -77,7 +77,7 @@
 </script>
 
 <main
-	class="sunset grid min-h-dvh grid-rows-[1fr_auto_1fr] justify-items-center gap-8 text-center text-white"
+	class="blue-hour grid min-h-dvh grid-rows-[1fr_auto_1fr] justify-items-center gap-8 text-center text-white"
 >
 	<div class="self-center pt-10 font-medium tabular-nums drop-shadow-sm">
 		{#if now}<p class="text-xl">

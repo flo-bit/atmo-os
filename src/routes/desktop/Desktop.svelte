@@ -345,6 +345,6 @@
 <style>
 	.desktop {
 		padding: var(--safe-area);
-		background: #18181b;
+		background: #040b22;
 	}
 </style>
