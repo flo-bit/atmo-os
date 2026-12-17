@@ -16,11 +16,12 @@
 		app: Listed;
 		loaded: boolean;
 		open: (app: Listed) => void;
-		installed: (app: Listed) => void;
+		installed: (app: Listed, source: HTMLElement) => void;
 		uninstall: (app: Listed) => void;
 		detail?: boolean;
 	} = $props();
 	let on = $derived(!!page.data.viewer && isInstalled(app.uri, loaded));
+	let source: HTMLDivElement;
 	let pending = $state(false);
 	let error = $state('');
 	async function install() {
@@ -28,11 +29,11 @@
 		pending = true;
 		error = (await setInstall(app.uri, true)) ?? '';
 		pending = false;
-		if (!error) installed(app);
+		if (!error) installed(app, source);
 	}
 </script>
 
-<div class="flex shrink-0 flex-wrap items-center gap-2">
+<div bind:this={source} class="flex shrink-0 flex-wrap items-center gap-2">
 	{#if !on || pending}
 		<Button
 			size="sm"

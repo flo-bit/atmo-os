@@ -3,10 +3,13 @@
 	import { Icon } from '@atmo-dev/kit';
 	import { Maximize2, Minimize2, Minus, X } from '@sketchyicons/svelte';
 	import type { Sizing } from '#lib/tile.js';
-	import { bar, clamp, dock, fit, type Point, type Size } from './geometry.js';
+	import { bar, clamp, dock, fit, menuHeight, type Point, type Size } from './geometry.js';
 
 	let {
 		title,
+		width,
+		height,
+		tile,
 		active,
 		mobile,
 		visible,
@@ -19,6 +22,9 @@
 		children
 	}: {
 		title: string;
+		width: number;
+		height: number;
+		tile: boolean;
 		active: boolean;
 		mobile: boolean;
 		visible: boolean;
@@ -31,9 +37,7 @@
 		children: Snippet;
 	} = $props();
 	let panel: HTMLElement;
-	let width = $state(0),
-		height = $state(0);
-	let room = $derived({ width, height: height - dock });
+	let room = $derived({ width, height: height - dock - menuHeight });
 	let maximized = $state(false);
 	let position = $state<Point>();
 	let requested = $state<Size>();
@@ -85,7 +89,8 @@
 	// Never intercept browser Back or events inside the sandboxed app.
 	function beginSwipe(event: TouchEvent) {
 		const touch = event.touches[0];
-		swipe = mobile && event.touches.length === 1 && touch.clientX > width - 32 ? touch : undefined;
+		swipe =
+			mobile && event.touches.length === 1 && touch.clientX > innerWidth - 32 ? touch : undefined;
 	}
 	function endSwipe(event: TouchEvent) {
 		const end = event.changedTouches[0];
@@ -100,7 +105,6 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth={width} bind:innerHeight={height} />
 <section
 	bind:this={panel}
 	tabindex="-1"
@@ -115,12 +119,13 @@
 	class="panel absolute flex flex-col overflow-hidden bg-base-50 text-base-950 outline-none dark:bg-base-925 dark:text-base-50"
 	class:active
 	class:mobile
+	class:safe-content={mobile && !tile}
 	class:maximized
 	class:minimized={!visible}
 	inert={!visible}
 	style:z-index={layer}
-	style:left={mobile ? '0' : `${left}px`}
-	style:top={mobile ? '0' : `${top}px`}
+	style:left={mobile ? '0' : `calc(var(--safe-left) + ${left}px)`}
+	style:top={mobile ? '0' : `calc(var(--safe-top) + ${menuHeight + top}px)`}
 	style:width={mobile ? '100%' : `${size.width}px`}
 	style:height={mobile ? '100%' : `${size.height}px`}
 >
@@ -192,14 +197,10 @@
 	}
 	.panel:not(.mobile) {
 		border-radius: 14px;
-		box-shadow:
-			0 10px 32px #18181b40,
-			0 0 0 1px #18181b24;
+		box-shadow: 0 10px 32px #18181b40;
 	}
 	.panel.active:not(.mobile) {
-		box-shadow:
-			0 20px 70px #18181b52,
-			0 0 0 1px #ffffff60;
+		box-shadow: 0 16px 54px #09090b52;
 	}
 	.panel.maximized {
 		border-radius: 0;
@@ -232,8 +233,11 @@
 		border-width: 0 2px 2px 0;
 		border-radius: 0 0 10px;
 	}
+	.mobile :global(.tile-notice) {
+		margin: var(--safe-area);
+	}
 	.dismiss {
-		right: calc(10px + env(safe-area-inset-right));
-		top: calc(10px + env(safe-area-inset-top));
+		right: calc(10px + var(--safe-right));
+		top: calc(10px + var(--safe-top));
 	}
 </style>

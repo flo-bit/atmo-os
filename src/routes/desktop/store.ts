@@ -1,10 +1,10 @@
-import { detail, moreTiles } from '#lib/catalog.js';
+import { createContext } from 'svelte';
+import { type detail, moreTiles } from '#lib/catalog.js';
 import { isCovered, type Listed, type Shown } from '#lib/tile.js';
 
 // Always use the moderated detail load, not a list card, for screenshots and playback pins.
-export async function detailFor(app: Listed) {
-	return detail(app.uri);
-}
+export const [getDetailFor, setDetailFor] =
+	createContext<(app: Listed) => ReturnType<typeof detail>>();
 
 export type Collection = { title: string; category?: string; sort: 'popular' | 'new' };
 export type Section = Collection & { tiles: Listed[] };

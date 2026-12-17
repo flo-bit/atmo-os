@@ -3,9 +3,10 @@
 	import { Button } from '@atmo-dev/kit';
 	import AppIcon from '#lib/components/AppIcon.svelte';
 	import type { Listed } from '#lib/tile.js';
-	import { detailFor } from './store.js';
+	import { getDetailFor } from './store.js';
 
 	let { app, action }: { app: Listed; action: Snippet<[Listed, boolean?, boolean?]> } = $props();
+	const detailFor = getDetailFor();
 	let loaded = $state.raw(untrack(() => detailFor(app)));
 	let shown = $state(false);
 	let failed = $state<string[]>([]);

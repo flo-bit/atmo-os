@@ -1,17 +1,69 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
-	import { Button, Modal } from '@atmo-dev/kit';
+	import { onMount, tick } from 'svelte';
+	import { Image, Info, Settings, UserRound, Volume2, type IconNode } from '@sketchyicons/svelte';
+	import { version } from '../../../package.json';
+	import MenuBar from './MenuBar.svelte';
+	import { createChime, animateInstall, unlockMarker } from './effects.js';
+	import { Button, Modal, Icon } from '@atmo-dev/kit';
 	import { type LibraryEntry, type Listed, type Sizing } from '#lib/tile.js';
 	import { isInstalled, setInstall } from '#lib/installs.svelte.js';
 	import Upload from './Upload.svelte';
 	import { fromDrop, type Source } from '#lib/publish/folder.js';
 	import Store from './Store.svelte';
+	import { detail } from '#lib/catalog.js';
+	import { createPreload } from '#lib/preload.js';
+	import { setDetailFor } from './store.js';
+	import Account from './Account.svelte';
 	import Mini from './Mini.svelte';
 	import Window from './Window.svelte';
-	import { label } from './DesktopIcon.svelte';
+	import { label, type Builtin } from './DesktopIcon.svelte';
 	import Launchers from './Launchers.svelte';
 
 	let { data }: { data: { viewer: { did: string }; apps: LibraryEntry[] } } = $props();
+	let desktop: HTMLDivElement;
+	let width = $state(0),
+		height = $state(0);
+	let sounds = $state(true);
+	const chime = createChime();
+	const preload = createPreload();
+	setDetailFor((app) => detail(app.uri, preload.load));
+	const soundKey = $derived(`minis:sounds:${data.viewer?.did}`);
+	onMount(() => {
+		try {
+			sounds = localStorage.getItem(soundKey) !== 'off';
+		} catch {
+			/* Optional storage. */
+		}
+		if (unlockMarker() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			desktop.animate(
+				[
+					{ opacity: 0.3, transform: 'scale(1.025)' },
+					{ opacity: 1, transform: 'scale(1)' }
+				],
+				{ duration: 420, easing: 'cubic-bezier(.15,.7,.25,1)', id: 'unlock' }
+			);
+		}
+		// Yield the first desktop paint before starting optional public record reads.
+		let frame = requestAnimationFrame(() => {
+			frame = requestAnimationFrame(() => preload.warm(apps));
+		});
+		return () => {
+			cancelAnimationFrame(frame);
+			preload.dispose();
+			chime.close();
+		};
+	});
+	function toggleSounds() {
+		sounds = !sounds;
+		if (sounds) chime.play(660);
+		else chime.close();
+		try {
+			localStorage.setItem(soundKey, sounds ? 'on' : 'off');
+		} catch {
+			/* Keep in memory. */
+		}
+	}
 	let upload = $state(false);
 	let publishing = $state(false);
 	let dropped = $state.raw<Promise<Source[]> | undefined>();
@@ -60,8 +112,13 @@
 		panels = panels.filter((panel) => panel.id !== uri);
 		target = undefined;
 	}
-	function installed(app: Listed) {
+	async function installed(app: Listed, source: HTMLElement) {
 		if (!added.some((other) => other.uri === app.uri)) added.push(app);
+		await tick();
+		if (!desktop?.isConnected) return;
+		if (sounds) chime.play(784);
+		animateInstall(app.uri, source, mobile.current, layer);
+		preload.warm([app]);
 	}
 
 	// Keep the DOM order stable: moving a running iframe between siblings reloads it.
@@ -86,11 +143,13 @@
 		panel.minimized = false;
 		if (front !== panel) panel.layer = ++layer;
 	}
-	function open(app?: Listed) {
-		const id = app?.uri ?? 'store';
+	function open(target: Listed | Builtin) {
+		const app = typeof target === 'string' ? undefined : target;
+		const id = typeof target === 'string' ? target : target.uri;
 		const existing = panels.find((p) => p.id === id);
 		if (existing) return raise(existing);
 
+		if (sounds) chime.play(523);
 		panels.push({
 			id,
 			app,
@@ -100,10 +159,51 @@
 		});
 	}
 	function close(panel: Panel) {
+		if (sounds) chime.play(392);
 		panels = panels.filter((other) => other !== panel);
 		if (mobile.current) for (const other of panels) other.minimized = true;
 	}
 </script>
+
+{#snippet row(icon: IconNode, text: string, click: () => void)}
+	<button
+		class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left hover:bg-current/10"
+		onclick={click}
+	>
+		<Icon img={icon} size={18} />{text}
+	</button>
+{/snippet}
+{#snippet controls(dismiss?: () => void)}
+	{#if dismiss}
+		{@render row(Settings, 'Settings', () => {
+			dismiss();
+			open('settings');
+		})}
+	{:else}
+		<button
+			role="switch"
+			aria-checked={sounds}
+			class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 hover:bg-current/10"
+			onclick={toggleSounds}
+		>
+			<Icon img={Volume2} size={18} />System sounds
+			<span
+				aria-hidden="true"
+				class={[
+					'ml-auto flex h-5 w-8 shrink-0 rounded-full p-0.5',
+					sounds ? 'justify-end bg-accent-500' : 'bg-zinc-500'
+				]}
+			>
+				<span class="size-4 rounded-full bg-white shadow"></span>
+			</span>
+		</button>
+		{@render row(UserRound, 'Account', () => open('account'))}
+	{/if}
+	{@render row(Info, 'About', () => {
+		dismiss?.();
+		open('about');
+	})}
+{/snippet}
 
 <svelte:window ondrop={drop} ondragover={drop} />
 {#if upload}
@@ -124,8 +224,20 @@
 		{#key dropped}<Upload did={data.viewer.did} {dropped} bind:busy={publishing} />{/key}
 	</Modal>
 {/if}
-<div class="desktop relative isolate h-dvh overflow-hidden text-white">
-	<div class="h-full" inert={mobile.current && !!front}>
+<div bind:this={desktop} class="desktop relative isolate h-dvh overflow-hidden text-white">
+	{#if !mobile.current}<MenuBar
+			title={front ? label(front.app, front.id) : 'atmo os'}
+			{layer}
+			{controls}
+			{sounds}
+			{toggleSounds}
+		/>{/if}
+	<div
+		class="relative h-full"
+		bind:clientWidth={width}
+		bind:clientHeight={height}
+		inert={mobile.current && !!front}
+	>
 		<h1 class="sr-only">Desktop</h1>
 		{#key data.viewer?.did}
 			<Launchers
@@ -146,19 +258,41 @@
 		{@const visible =
 			!panel.minimized && (mobile.current ? panel === front : !app || panel.sizing !== undefined)}
 		<Window
-			title={label(app)}
+			{width}
+			{height}
+			tile={!!app}
+			title={label(app, panel.id)}
 			active={panel === front}
 			{visible}
 			mobile={mobile.current}
 			layer={panel.layer}
 			offset={panel.offset}
-			sizing={panel.sizing ?? undefined}
+			sizing={panel.id === 'account'
+				? { width: 400 }
+				: panel.id === 'settings' || panel.id === 'about'
+					? { width: 360, height: 300 }
+					: (panel.sizing ?? undefined)}
 			raise={() => raise(panel)}
 			close={() => close(panel)}
 			minimize={() => (panel.minimized = true)}
 		>
 			{#if app}
 				<Mini {app} {visible} onsize={(sizing) => (panel.sizing ??= sizing ?? null)} />
+			{:else if panel.id === 'settings'}
+				<div class="mx-auto max-w-md p-5 text-sm" class:pt-16={mobile.current}>
+					{#if mobile.current}<h2 class="mb-4 px-3 text-2xl font-semibold">Settings</h2>{/if}
+					{@render row(Image, 'Wallpaper', () => launchers?.pickWallpaper())}
+					{@render controls()}
+				</div>
+			{:else if panel.id === 'about'}
+				<div class="flex min-h-full flex-col items-center justify-center-safe gap-2 p-8 text-sm">
+					<img alt="" src="/favicon.svg" class="mb-2 size-20" />
+					<h2 class="text-2xl font-semibold tracking-tight">atmo os</h2>
+					<p class="opacity-75">Version {version}</p>
+					<p>{apps.length} {apps.length === 1 ? 'app' : 'apps'} installed</p>
+				</div>
+			{:else if panel.id === 'account'}
+				<Account did={data.viewer.did} />
 			{:else}
 				<Store
 					upload={() => {
@@ -205,8 +339,7 @@
 
 <style>
 	.desktop {
-		padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-			env(safe-area-inset-left);
+		padding: var(--safe-area);
 		background: #18181b;
 	}
 </style>

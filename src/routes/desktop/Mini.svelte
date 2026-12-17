@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { detailFor } from './store.js';
+	import { getDetailFor } from './store.js';
 	import { Button } from '@atmo-dev/kit';
 	import MiniPlayer from '#lib/components/MiniPlayer.svelte';
 	import type { Listed, Sizing } from '#lib/tile.js';
 
 	let { app, visible, onsize }: { app: Listed; visible: boolean; onsize: (size?: Sizing) => void } =
 		$props();
+	const detailFor = getDetailFor();
 	let revealed = $state(false);
 
 	// Use the mini's own page load for moderation, author and playback pins, not the list card.
@@ -27,7 +28,7 @@
 	<div class="grid h-full place-items-center text-sm text-base-500" role="status">Loading…</div>
 {:then data}
 	{#if data.warning && !revealed}
-		<div class="space-y-4 p-5 pt-16">
+		<div class="tile-notice space-y-4 p-5 pt-16">
 			<p>{data.warning}</p>
 			{#if !data.locked}<Button
 					onclick={() => {
@@ -42,7 +43,7 @@
 		<MiniPlayer {data} surface={visible} />
 	{/if}
 {:catch}
-	<div class="space-y-4 p-5 pt-16">
+	<div class="tile-notice space-y-4 p-5 pt-16">
 		<p role="alert">This mini-app isn’t available right now.</p>
 		<Button onclick={() => (loaded = detail())}>Try again</Button>
 	</div>

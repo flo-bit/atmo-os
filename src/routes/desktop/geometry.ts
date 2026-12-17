@@ -1,5 +1,6 @@
 import type { Sizing } from '#lib/tile.js';
 
+export const menuHeight = 32;
 export const bar = 38;
 export const dock = 80;
 export type Point = { x: number; y: number };

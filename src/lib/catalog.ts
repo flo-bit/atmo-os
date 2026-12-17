@@ -67,7 +67,12 @@ async function request(method: string, params: Record<string, string>) {
 		`${CATALOG}/xrpc/tools.atmo.apps.${method}?${new URLSearchParams(params)}`,
 		// workerd supports only manual or follow. Never follow: 3xx (or a browser's
 		// opaque redirect) fails the response.ok check below.
-		{ ...anonymous, redirect: 'manual', signal: AbortSignal.timeout(10000) }
+		{
+			...anonymous,
+			redirect: 'manual',
+			...(method === 'getApp' && { cache: 'no-store' as const }),
+			signal: AbortSignal.timeout(10000)
+		}
 	);
 	if (!response.ok && response.status !== 404) throw new Error('Catalog unavailable');
 	return response;
@@ -151,7 +156,10 @@ export async function library(uris: string[]) {
 	return { apps, partial };
 }
 
-export async function detail(uri: string) {
+export async function detail(
+	uri: string,
+	load: (tile: Shown) => Promise<TileDetail | null> = enrichment
+) {
 	const app = await getApp(uri);
 	const listed = app && card(app);
 	if (!app || !listed || !app.name || app.covered) throw new Error('Unavailable');
@@ -162,11 +170,12 @@ export async function detail(uri: string) {
 		rkey,
 		bytes: 0,
 		files: 0,
+		sizing: undefined,
 		screenshots: app.screenshot ? [{ url: app.screenshot }] : []
 	};
 	// The public catalog omits window geometry and extra screenshots. Only enrich
 	// from a public record that hashes to the exact moderated CID.
-	const extra = await enrichment(uri, did, rkey, app.cid!).catch(() => null);
+	const extra = isCovered(listed) ? null : await load(listed).catch(() => null);
 	return {
 		tile: extra ?? fallback,
 		author: listed.author,
@@ -175,14 +184,37 @@ export async function detail(uri: string) {
 		installed: false
 	};
 }
-async function enrichment(uri: string, did: string, rkey: string, cid: string) {
+export async function enrichment({ uri, did, rkey, cid }: Shown, background?: AbortSignal) {
+	if (!cid) return null;
+	const timeout = AbortSignal.timeout(3500);
 	const params = new URLSearchParams({ at_uri: uri, cid });
 	const response = await fetch(
 		`https://slingshot.microcosm.blue/xrpc/blue.microcosm.repo.getRecordByUri?${params}`,
-		{ ...anonymous, signal: AbortSignal.timeout(3500) }
+		{
+			...anonymous,
+			signal: background ? AbortSignal.any([background, timeout]) : timeout,
+			priority: background ? 'low' : 'auto'
+		}
 	);
 	if (!response.ok) return null;
-	const { value } = (await response.json()) as { value: unknown };
+	// Bound speculative reads even for chunked or compressed responses. A larger
+	// record can still be requested normally when the user explicitly opens it.
+	let body = response;
+	if (background && response.body) {
+		let remaining = 128 * 1024;
+		body = new Response(
+			response.body.pipeThrough(
+				new TransformStream<Uint8Array, Uint8Array>({
+					transform(chunk, controller) {
+						remaining -= chunk.byteLength;
+						if (remaining < 0) throw new Error('Preload budget exceeded');
+						controller.enqueue(chunk);
+					}
+				})
+			)
+		);
+	}
+	const { value } = (await body.json()) as { value: unknown };
 	const { recordCid } = await import('@dasl/tile-loader/at');
 	if ((await recordCid(value)) !== cid) return null;
 	return tileDetail({ uri, did, rkey, cid, value });

@@ -342,7 +342,7 @@ it('pages a full desktop without moving windows, losing apps or turning multiple
 	await expect.element(button('Page 1')).not.toBeInTheDocument();
 	await expect.poll(() => home.scrollLeft).toBe(0);
 	expect(home.scrollHeight).toBe(home.clientHeight);
-	expect(home.querySelectorAll('button')).toHaveLength(48);
+	expect(home.querySelectorAll('button')).toHaveLength(50);
 	expect(localStorage.getItem(layout)).toBe(saved);
 });
 

@@ -26,6 +26,9 @@
 	let naming = $state(false);
 	let name = $state('');
 
+	export function pick() {
+		picking = true;
+	}
 	export function show(x: number, y: number) {
 		point = { x, y };
 		menu.showPopover();
@@ -57,7 +60,7 @@
 		if (event.key === 'Escape') dismiss();
 	}}
 />
-<div class="absolute inset-0 -z-10" data-wallpaper={current} aria-hidden="true"></div>
+<div class="fixed inset-0 -z-10" data-wallpaper={current} aria-hidden="true"></div>
 {#if !mobile}
 	<button
 		class="sr-only fixed top-3 left-4 z-50 rounded-lg bg-base-950 px-3 py-2 text-sm text-white focus:not-sr-only"
@@ -98,7 +101,7 @@
 		tabindex="-1"
 		onclick={() => {
 			menu.hidePopover();
-			picking = true;
+			pick();
 		}}
 	>
 		<Icon img={Image} size={17} />Change Wallpaper
@@ -107,7 +110,7 @@
 {#if mobile && editing}
 	<button
 		class="absolute right-4 bottom-20 z-10 min-h-11 cursor-pointer rounded-full px-3 text-sm font-medium hover:bg-white/10"
-		onclick={() => (picking = true)}
+		onclick={pick}
 	>
 		Wallpaper
 	</button>

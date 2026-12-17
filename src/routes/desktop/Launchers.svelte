@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Button, Icon, Modal } from '@atmo-dev/kit';
-	import { logout } from '@svelte-atproto/oauth/client';
-	import { Folder, Minus, Trash2, LogOut } from '@sketchyicons/svelte';
+	import { Folder, Minus, Trash2 } from '@sketchyicons/svelte';
 	import FolderDialog from './FolderDialog.svelte';
 	import Background from './Background.svelte';
 	import {
@@ -15,8 +14,8 @@
 		type Launcher
 	} from './folders.js';
 	import { isUnavailable, type LibraryEntry, type Listed } from '#lib/tile.js';
-	import DesktopIcon, { label } from './DesktopIcon.svelte';
-	import { clamp, dock, place, type Point } from './geometry.js';
+	import DesktopIcon, { label, type Builtin } from './DesktopIcon.svelte';
+	import { clamp, dock, menuHeight, place, type Point } from './geometry.js';
 
 	let {
 		apps,
@@ -31,7 +30,7 @@
 		apps: LibraryEntry[];
 		account?: string;
 		mobile: boolean;
-		open: (app?: Listed) => void;
+		open: (app: Listed | Builtin) => void;
 		uninstall: (app: LibraryEntry) => void;
 		panels: { id: string; app?: Listed; minimized: boolean; sizing?: unknown }[];
 		active?: string;
@@ -39,24 +38,21 @@
 	} = $props();
 	let grid: HTMLDivElement;
 	let background: Background;
-	let leaving = $state(false);
-	let logoutError = $state(false);
-	async function leave() {
-		leaving = true;
-		try {
-			await logout();
-		} catch {
-			logoutError = true;
-			leaving = false;
-		}
-	}
 	let shelf = $state<HTMLElement>();
 	let trash = $state<HTMLElement>();
 	let removing = $state<DesktopFolder>();
 	let width = $state(0),
 		height = $state(0);
 	let layout = $state<Layout>({ positions: {}, folders: [] });
-	let icons = $derived(launchers(apps, layout.folders));
+	// Append the built-in so existing unsaved icon positions don't shift.
+	let icons = $derived<Launcher[]>([
+		...launchers(apps, layout.folders),
+		{ id: 'account' },
+		{ id: 'settings' }
+	]);
+	export function pickWallpaper() {
+		background.pick();
+	}
 	let ids = $derived(icons.map((icon) => icon.id));
 	let dialog = $state<string>();
 	let current = $derived(icons.find((icon) => icon.id === dialog));
@@ -105,7 +101,12 @@
 		lastWheel = event.timeStamp;
 		if (elapsed > 350) goTo(page + Math.sign(event.deltaY));
 	}
-	let centered = $derived(icons.length === 1 && layout.positions.store === undefined);
+	let centered = $derived(
+		icons.length === 3 &&
+			columns >= 3 &&
+			height >= 148 &&
+			ids.every((id) => (mobile ? layout.mobile : layout.positions)?.[id] === undefined)
+	);
 	let key = $derived(`minis:desktop:${account ?? 'guest'}`);
 	let pins = $derived(layout.pins ?? []);
 	let installed = $derived(
@@ -342,7 +343,8 @@
 			const { other, group } = destination(x, y, id);
 			target = !drag.dock && group ? other?.id : undefined;
 		}
-		const direction = x < 26 ? -1 : x > window.innerWidth - 26 ? 1 : 0;
+		const bounds = grid.getBoundingClientRect();
+		const direction = x < bounds.left + 10 ? -1 : x > bounds.right - 10 ? 1 : 0;
 		if (pages === 1 || !direction || drag.dock || zone) {
 			clearTimeout(edge);
 			edge = undefined;
@@ -412,7 +414,7 @@
 		});
 	}
 	function context(event: MouseEvent | KeyboardEvent, icon: Launcher) {
-		if (icon.id === 'store') return;
+		if (!icon.app && !icon.folder) return;
 		event.preventDefault();
 		if ((!mobile || event instanceof KeyboardEvent) && !drag?.moved) actions = icon;
 	}
@@ -423,7 +425,8 @@
 		}
 		if (icon.folder) dialog = icon.id;
 		else if (editing && icon.app && installed.has(icon.id)) actions = icon;
-		else if (!editing && (!icon.app || !isUnavailable(icon.app))) open(icon.app);
+		else if (!editing && (!icon.app || !isUnavailable(icon.app)))
+			open(icon.app ?? (icon.id as Builtin));
 	}
 </script>
 
@@ -458,7 +461,7 @@
 					tiny
 				/>{:else}<span class="col-span-2 row-span-2"><Icon img={Folder} size={32} /></span>{/each}
 		</span>
-	{:else}<DesktopIcon app={icon.app} />{/if}
+	{:else}<DesktopIcon id={icon.id} app={icon.app} />{/if}
 {/snippet}
 
 <Background
@@ -471,6 +474,7 @@
 />
 <div
 	class="relative h-full p-3 sm:p-5"
+	style:padding-top={mobile ? undefined : `${menuHeight + 12}px`}
 	style:padding-bottom={`${dock + (mobile ? 40 : 0)}px`}
 	role="presentation"
 	oncontextmenu={(event) => {
@@ -507,7 +511,7 @@
 			>
 				{#each items as icon, i (icon.id)}
 					{@const { id, app, folder } = icon}
-					{@const name = folder?.name ?? label(app)}
+					{@const name = folder?.name ?? label(app, id)}
 					<div
 						class="relative h-full w-full max-w-28 justify-self-center"
 						style:grid-column={centered ? undefined : (positions[id] % columns) + 1}
@@ -520,6 +524,7 @@
 							style:touch-action={!mobile || editing ? 'none' : undefined}
 							class:target={target === id}
 							class:opacity-40={drag?.moved && drag?.canDrag && !drag.dock && drag.icon?.id === id}
+							data-launcher={id}
 							title={name}
 							aria-label={name}
 							aria-haspopup={folder ? 'dialog' : undefined}
@@ -535,11 +540,11 @@
 							onkeydown={(e) => {
 								if (e.key === 'Delete' && app) uninstall(app);
 								if (e.key === 'Delete' && folder && !mobile) removing = folder;
-								if (e.key === 'F2' && id !== 'store') actions = icon;
+								if (e.key === 'F2' && (app || folder)) actions = icon;
 							}}
 							onclick={(e) => activate(e, icon)}
 						>
-							<span class:wiggle={editing && id !== 'store'} style:animation-delay="-{i * 47}ms">
+							<span class:wiggle={editing && !!(app || folder)} style:animation-delay="-{i * 47}ms">
 								{@render image(icon)}
 							</span><span class="line-clamp-2 w-full wrap-anywhere">{name}</span>
 						</button>
@@ -550,7 +555,7 @@
 							)}{/if}
 					</div>
 				{/each}
-				{#if centered}<p class="pointer-events-none text-center text-sm text-white/85">
+				{#if centered}<p class="pointer-events-none col-span-3 text-center text-sm text-white/85">
 						Install mini-apps to add them here.
 					</p>{/if}
 			</div>
@@ -590,11 +595,11 @@
 				{#each shortcuts as id, i (id)}
 					{@const panel = panels.find((p) => p.id === id)}
 					{@const app = installed.get(id) ?? panel?.app}
-					{@const name = label(app)}
+					{@const name = label(app, id)}
 					<div class="relative shrink-0" data-pin={pins.includes(id) ? id : undefined}>
 						<button
 							class="shortcut relative cursor-pointer rounded-xl p-1.5 pb-2.5 select-none"
-							style:touch-action={mobile && !editing ? 'pan-x' : 'none'}
+							style:touch-action={mobile && !editing ? 'pan-x pinch-zoom' : 'none'}
 							class:running={!!panel}
 							class:active={active === id}
 							aria-busy={!!panel?.app && panel.sizing === undefined}
@@ -608,6 +613,7 @@
 							}}
 							oncontextmenu={(e) => {
 								if (installed.has(id)) context(e, { id, app });
+								else if (mobile) e.preventDefault();
 							}}
 							onclick={(e) => activate(e, { id, app })}
 						>
@@ -616,7 +622,7 @@
 								class:wiggle={editing && pins.includes(id)}
 								style:animation-delay="-{i * 47}ms"
 							>
-								<DesktopIcon {app} small />
+								<DesktopIcon {id} {app} small />
 							</span>
 						</button>
 						{#if editing && pins.includes(id)}{@render badge(`Unpin ${name}`, () => unpin(id))}{/if}
@@ -641,21 +647,6 @@
 						</span>{/if}
 				</span>
 			{/if}
-			{#if account}<button
-					class="mx-1 grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-white/85 hover:bg-white/10"
-					title="Sign out"
-					aria-label="Sign out"
-					disabled={leaving}
-					onclick={leave}
-				>
-					<Icon img={LogOut} size={22} />
-				</button>{/if}
-			{#if logoutError}<p
-					class="absolute bottom-full rounded-lg bg-base-950 p-2 text-sm"
-					role="alert"
-				>
-					Could not sign out. Try again.
-				</p>{/if}
 		</nav>
 	{/if}
 </div>
@@ -769,7 +760,8 @@
 		outline: 2px solid #ffffffaa;
 	}
 	.centered {
-		grid-template-columns: 1fr !important;
+		grid-template-columns: repeat(3, minmax(0, 7rem)) !important;
+		justify-content: center;
 		align-content: center;
 		grid-template-rows: 118px auto;
 	}
@@ -780,6 +772,13 @@
 	}
 	.dock {
 		scrollbar-width: thin;
+	}
+	[data-launcher]:focus-visible,
+	.shortcut:focus-visible {
+		outline: 2px solid white;
+		outline-offset: 1px;
+		box-shadow: 0 0 0 4px #18181b99;
+		background: #ffffff1a;
 	}
 	.shortcut:hover {
 		transform: translateY(-2px) scale(1.05);

@@ -62,7 +62,7 @@
 				<div class="relative min-w-0">
 					<button
 						class="flex h-full w-full cursor-pointer flex-col items-center gap-2 rounded-xl p-2 text-xs font-medium select-none hover:bg-base-100 disabled:cursor-default dark:hover:bg-base-800"
-						style:touch-action={editing ? 'none' : 'pan-y'}
+						style:touch-action={editing ? 'none' : 'pan-y pinch-zoom'}
 						disabled={isUnavailable(app)}
 						ondragstart={(e) => e.preventDefault()}
 						onpointerdown={(e) => start(e, app)}

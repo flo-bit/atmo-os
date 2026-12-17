@@ -26,13 +26,18 @@ await writeFile('static/favicon.svg', icon);
 const browser = await chromium.launch();
 try {
 	const page = await browser.newPage();
-	for (const size of [180, 192, 512]) {
+	// Let the platform mask the full-bleed sunset, never a pre-rounded square.
+	const fullBleed = icon.replace('rx="7.5"', '');
+	for (const [size, name, svg] of [
+		[180, 'apple-touch-icon', fullBleed],
+		[192, 'icon-192', icon],
+		[512, 'icon-512', icon],
+		[512, 'icon-maskable-512', fullBleed]
+	]) {
 		await page.setViewportSize({ width: size, height: size });
-		await page.setContent(
-			`<style>body{margin:0}svg{display:block;width:100%}</style>${size === 180 ? icon.replace('rx="7.5"', '') : icon}`
-		);
+		await page.setContent(`<style>body{margin:0}svg{display:block;width:100%}</style>${svg}`);
 		await page.screenshot({
-			path: `static/${size === 180 ? 'apple-touch-icon' : `icon-${size}`}.png`,
+			path: `static/${name}.png`,
 			omitBackground: true
 		});
 	}

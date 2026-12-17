@@ -22,7 +22,7 @@
 		upload: () => void;
 		apps: LibraryEntry[];
 		open: (app: Listed) => void;
-		installed: (app: Listed) => void;
+		installed: (app: Listed, source: HTMLElement) => void;
 		uninstall: (app: LibraryEntry) => void;
 	} = $props();
 	const tabs = ['Discover', 'Categories', 'Installed', 'My Apps'];
@@ -120,7 +120,6 @@
 <div class="@container flex h-full flex-col text-sm">
 	<div
 		class="flex shrink-0 flex-col-reverse gap-3 border-b border-base-200 px-4 py-3 @min-[540px]:flex-row @min-[540px]:items-center @min-[540px]:justify-between dark:border-base-800"
-		style:padding-top={mobile ? 'calc(12px + env(safe-area-inset-top))' : undefined}
 	>
 		{#if selected || results}
 			<button

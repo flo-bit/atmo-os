@@ -7,14 +7,17 @@
 </script>
 
 <svelte:head><title>{title} · atmo os</title></svelte:head>
-<main class="mx-auto max-w-2xl space-y-5 px-6 py-12 leading-relaxed">
+<main
+	class="mx-auto max-w-2xl space-y-5 leading-relaxed"
+	style="padding: max(3rem,var(--safe-top)) max(1.5rem,var(--safe-right)) max(3rem,var(--safe-bottom)) max(1.5rem,var(--safe-left))"
+>
 	<a href="/" class="underline">atmo os</a>
 	<h1 class="text-3xl font-semibold">{title}</h1>
 	{#if data.doc === 'privacy'}
 		<p>
 			Signing in uses a signed session cookie and a server-side session stored with Cloudflare. Sign
-			out in the dock to end your session. We store the desktop layout and wallpaper in this browser
-			by account. Clearing site data removes those settings.
+			out in Account to end your session. We store your desktop layout, wallpaper and sound
+			preference in this browser by account. Clearing site data removes those settings.
 		</p>
 		<p>
 			Installs and published apps are public records on your account server. Uninstalling removes an
@@ -23,9 +26,12 @@
 			include private files.
 		</p>
 		<p>
-			Cloudflare hosts the site and processes request data such as IP addresses. The store sends
+			Cloudflare hosts the site and processes request data such as IP addresses. For account
+			suggestions, your browser sends partial handles to typeahead.cove.town. Opening Account sends
+			your account identifier to public.api.bsky.app to load your public profile. The store sends
 			searches, app identifiers and author lookups to apps.atmo.tools. Images load from
-			cdn.bsky.app. Details may also load from slingshot.microcosm.blue.
+			cdn.bsky.app. Your desktop may send public app identifiers and record versions to
+			slingshot.microcosm.blue to preload installed app details.
 		</p>
 		<p>
 			When you launch an app or run a preview, your browser connects to load.atmotiles.party and an
