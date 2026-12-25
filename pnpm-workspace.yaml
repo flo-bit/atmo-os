@@ -6,5 +6,10 @@ minimumReleaseAgeExclude:
   - '@atmo-dev/*'
   - '@svelte-atproto/*'
   - '@dasl/*'
+# These parents pin ws exactly, below the patched 8.23.4. Keep the names unversioned and
+# drop a line only once the locked parent itself asks for ws 8.23.4 or newer.
+overrides:
+  '@cloudflare/vite-plugin>ws': 8.23.4
+  'miniflare>ws': 8.23.4
 patchedDependencies:
   '@atmo-dev/kit@0.28.0': patches/@atmo-dev__kit@0.28.0.patch
